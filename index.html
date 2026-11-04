@@ -45,6 +45,7 @@
   --mod-ejecutivo: #C2298A;
   --mod-gerencia: #5E8C1F;
   --mod-conversion: #0B8A8F;
+  --mod-tareas: #C2410C;
   /* Tipo de vehículo (paleta categórica validada, 4 primeros slots) */
   --veh-auto:#2a78d6; --veh-suv:#eb6834; --veh-pickup:#1baf7a; --veh-util:#eda100;
   --grid-line: rgba(18,21,31,.035);
@@ -79,6 +80,7 @@
   --mod-ejecutivo: #FF6EC7;
   --mod-gerencia: #A3D65C;
   --mod-conversion: #3FD3CC;
+  --mod-tareas: #FB923C;
   --veh-auto:#3987e5; --veh-suv:#d95926; --veh-pickup:#199e70; --veh-util:#c98500;
   --grid-line: rgba(255,255,255,.035);
 }
@@ -348,6 +350,14 @@ details.ger-tabla summary{cursor:pointer;font-size:12px;color:var(--text-dim);ma
 .mm-table td.mm-v.best{box-shadow:inset 0 -2px 0 var(--mod-gerencia);}
 .mm-table th.parcial{color:var(--text-dim);font-style:italic;}
 .mm-spark{display:block;margin-top:3px;}
+.tar-row{cursor:pointer;}
+.tar-row:hover td{background:color-mix(in srgb, var(--mod-tareas) 7%, transparent);}
+.tar-sel td,.tar-sel td.sticky-col{background:color-mix(in srgb, var(--mod-tareas) 16%, var(--surface)) !important;}
+.tar-chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb, var(--mod-tareas) 14%, transparent);color:var(--text);white-space:nowrap;}
+.tar-pctbar{display:inline-block;width:46px;height:6px;border-radius:3px;background:var(--surface-alt);margin-right:7px;vertical-align:middle;overflow:hidden;}
+.tar-pctbar i{display:block;height:100%;background:var(--mod-tareas);border-radius:3px;}
+.tar-hit{background:color-mix(in srgb, var(--mod-tareas) 18%, transparent);font-weight:600;}
+.tar-total td{border-top:2px solid var(--border);}
 .ger-sub{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-dim);margin:0 0 8px;}
 .ger-chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--surface-alt);border:1px solid var(--border);color:var(--text-dim);}
 .ger-chip.ok{color:var(--ok);border-color:color-mix(in srgb, var(--ok) 45%, transparent);}
@@ -478,6 +488,10 @@ details.det-panel > summary span.dim{font-weight:500;font-size:12px;color:var(--
     <button class="view-nav-btn" data-view="conversion" style="--nav-c:var(--mod-conversion)">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>
       <span>Conversión</span>
+    </button>
+    <button class="view-nav-btn" data-view="tareas" style="--nav-c:var(--mod-tareas)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>
+      <span>Tareas</span>
     </button>
     <button class="view-nav-btn active" data-view="resumen" style="--nav-c:var(--mod-resumen)">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 1 9 9"/><path d="M12 7v5l3 2"/></svg>
@@ -709,6 +723,80 @@ details.det-panel > summary span.dim{font-weight:500;font-size:12px;color:var(--
       <div class="ger-nota" style="padding:0 20px 16px;">Un presupuesto es una tarea que empieza con "PRESUPUEST…". Se considera convertido si el mismo auto vuelve con una orden (no anulada) dentro de los 90 días siguientes.</div>
     </div>
   </div><!-- /view-conversion -->
+
+  <div id="view-tareas" class="view hidden">
+    <div class="section-intro">
+      <h2><span class="section-icon" style="--sic:var(--mod-tareas);--sic-soft:color-mix(in srgb, var(--mod-tareas) 16%, transparent)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg></span>Tareas por orden</h2>
+      <p>Qué trabajos se hacen en el taller, a partir de las columnas <strong>Tarea 1 a 9</strong> de cada orden. Hacé click en una tarea del ranking (o en un grupo del gráfico) para analizarla en detalle. Las horas y los montos son de la <strong>orden completa</strong>: la base no los trae separados por tarea.</p>
+    </div>
+
+    <div class="filters" id="filtersBar-tareas">
+      <span class="filter-clear" id="clearFilters-tareas">Limpiar filtros</span>
+      <span class="filter-count" id="filterCount-tareas"></span>
+    </div>
+
+    <div class="status-row cols-4 ger-kpi" id="tarKpis"></div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h3>Grupos de tareas</h3><span class="panel-total">Click para filtrar</span></div>
+        <div class="chart-wrap" style="height:320px;"><canvas id="chartTarGrupos"></canvas></div>
+        <div class="ger-nota" id="tarGruposNota"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Cantidad de tareas por orden</h3></div>
+        <div class="ger-insight" id="tarCantInsight"></div>
+        <div class="chart-wrap" style="height:270px;"><canvas id="chartTarCant"></canvas></div>
+      </div>
+    </div>
+
+    <div class="table-panel" style="margin-bottom:26px;">
+      <div class="table-head">
+        <h3>Ranking de tareas</h3>
+        <div class="search-box">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input type="text" id="tarRankSearch" placeholder="Buscar tarea...">
+        </div>
+        <span class="table-count" id="tarRankCount"></span>
+      </div>
+      <div class="table-scroll" style="max-height:520px;"><table class="pivot-table tar-rank" id="tarRankTabla"></table></div>
+    </div>
+
+    <div class="panel" style="margin-bottom:26px;" id="tarFoco">
+      <div class="panel-head" style="flex-wrap:wrap;gap:10px;">
+        <h3 id="tarFocoTitulo">Análisis</h3>
+        <button type="button" class="ger-btn hidden" id="tarFocoClear">✕ Quitar selección</button>
+      </div>
+      <div class="ger-insight" id="tarFocoInsight"></div>
+      <div class="grid-2" style="margin-bottom:20px;">
+        <div><h4 class="ger-sub">Órdenes por mes de apertura</h4><div class="chart-wrap" style="height:250px;"><canvas id="chartTarMes"></canvas></div></div>
+        <div><h4 class="ger-sub">Por técnico (click para filtrar)</h4><div class="chart-wrap" style="height:250px;"><canvas id="chartTarTec"></canvas></div></div>
+      </div>
+      <div class="grid-2">
+        <div><h4 class="ger-sub" id="tarJuntoTitulo">Se hacen juntas</h4><div class="table-scroll" style="max-height:380px;"><table class="pivot-table" id="tarJuntoTabla"></table></div></div>
+        <div><h4 class="ger-sub">Por modelo</h4><div class="table-scroll" style="max-height:380px;"><table class="pivot-table" id="tarModTabla"></table></div></div>
+      </div>
+    </div>
+
+    <div class="table-panel" style="margin-bottom:26px;">
+      <div class="table-head"><h3>Técnico × grupo de tarea</h3><span class="table-count" id="tarMatrizCount"></span></div>
+      <div class="table-scroll" style="max-height:520px;"><table class="pivot-table" id="tarMatrizTabla"></table></div>
+      <div class="ger-nota" style="padding:10px 20px 16px;">Cantidad de tareas de cada grupo hechas por cada técnico. El color marca qué parte del trabajo de cada técnico es de ese grupo.</div>
+    </div>
+
+    <div class="table-panel">
+      <div class="table-head">
+        <h3>Detalle de tareas</h3>
+        <div class="pill-selector" id="tarVistaSel"><button type="button" data-v="orden" class="active">Una fila por orden</button><button type="button" data-v="tarea">Una fila por tarea</button></div>
+        <div class="search-box">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input type="text" id="tarDetSearch" placeholder="Orden, patente o tarea...">
+        </div>
+        <span class="table-count" id="tarDetCount"></span>
+      </div>
+      <div class="table-scroll" style="max-height:640px;"><table class="pivot-table" id="tarDetTable"><thead id="tarDetHead"></thead><tbody id="tarDetBody"></tbody></table></div>
+    </div>
+  </div><!-- /view-tareas -->
 
   <div id="view-ejecutivo" class="view hidden">
     <div class="section-intro">
@@ -1903,7 +1991,7 @@ function ingestRows(rows){
       diasTaller: toNumber(r['Dias en taller']),
       dni: (() => { const d = (r['DNI']===null||r['DNI']===undefined ? '' : r['DNI']).toString().trim(); return d === '0' ? '' : d; })(),
       tareas: [1,2,3,4,5,6,7,8,9].map(i => (r['Tarea '+i]||'').toString().trim().replace(/\s+/g,' ').toUpperCase())
-                .filter(Boolean).join(' | ').slice(0, 300),
+                .filter(Boolean).join(' | ').slice(0, 1000),
       fTurno: excelDateToISO(r['Fecha turno']),
       horaTurno: excelTimeToHHMM(r['Hora turno']),
       horaPreRecepcion: excelTimeToHHMM(r['Hora pre recepción']),
@@ -1923,22 +2011,23 @@ const FILTER_CONFIGS = [
   { key:'estado', label:'Estado', get:r=>r.estado },
   { key:'tipologia', label:'Tipología', get:r=>r.tipologia },
   { key:'subtipologia', label:'Subtipología', get:r=>r.subtipologia },
-  { key:'pedido', label:'Pedido fábrica', exceptNs:['gerencia','conversion'], get:r=>r.pedido, staticValues:['si','no'], fmt:v=>v==='si'?'Con pedido':'Sin pedido' },
-  { key:'confirmacion', label:'Confirmación entrega', exceptNs:['gerencia','conversion'], get:r=> r.fConfirm ? 'si':'no', staticValues:['si','no'], fmt:v=>v==='si'?'Confirmada':'Sin confirmar' },
+  { key:'pedido', label:'Pedido fábrica', exceptNs:['gerencia','conversion','tareas'], get:r=>r.pedido, staticValues:['si','no'], fmt:v=>v==='si'?'Con pedido':'Sin pedido' },
+  { key:'confirmacion', label:'Confirmación entrega', exceptNs:['gerencia','conversion','tareas'], get:r=> r.fConfirm ? 'si':'no', staticValues:['si','no'], fmt:v=>v==='si'?'Confirmada':'Sin confirmar' },
   { key:'mes', label:'Mes apertura', get:r=>r.mesApertura, fmt:m=> m ? `${MESES[parseInt(m.slice(5,7))-1]} ${m.slice(0,4)}` : m },
   // Mes de la fecha de facturación real. Solo en los módulos que incluyen órdenes facturadas.
-  { key:'mesFact', label:'Mes facturación', onlyNs:['ejecutivo','resumen','trackeo','accesorios','conversion'],
+  { key:'mesFact', label:'Mes facturación', onlyNs:['ejecutivo','resumen','trackeo','accesorios','conversion','tareas'],
     get:r=> (r.fFacturacion && fechaRazonable(r.fFacturacion)) ? r.fFacturacion.slice(0,7) : (r.estado==='Facturada' ? '(Facturada sin fecha)' : '(Sin facturar)'),
     fmt:m=> /^\d{4}-\d{2}$/.test(m) ? `${MESES[parseInt(m.slice(5,7))-1]} ${m.slice(0,4)}` : m },
-  { key:'estadoPedido', label:'Estado pedido', exceptNs:['gerencia','conversion'], get:r=>r.estadoPedido || '(Sin estado)' },
-  { key:'tipoVeh', label:'Tipo de vehículo', onlyNs:['gerencia','conversion'], get:r=>gerInfo(r).tipo },
+  { key:'estadoPedido', label:'Estado pedido', exceptNs:['gerencia','conversion','tareas'], get:r=>r.estadoPedido || '(Sin estado)' },
+  { key:'tipoVeh', label:'Tipo de vehículo', onlyNs:['gerencia','conversion','tareas'], get:r=>gerInfo(r).tipo },
+  { key:'familiaMod', label:'Modelo', onlyNs:['tareas'], get:r=>gerInfo(r).familia },
   { key:'motivo', label:'Motivo de visita', onlyNs:['gerencia'], get:r=>gerInfo(r).motivo },
 ];
 
-const NS_LIST = ['resumen','siniestros','pedidos','trackeo','accesorios','garantia','ejecutivo','gerencia','conversion'];
+const NS_LIST = ['resumen','siniestros','pedidos','trackeo','accesorios','garantia','ejecutivo','gerencia','conversion','tareas'];
 function newFilterSet(){ const s={}; FILTER_CONFIGS.forEach(c => s[c.key] = new Set()); return s; }
-const filterState = { resumen: newFilterSet(), siniestros: newFilterSet(), pedidos: newFilterSet(), trackeo: newFilterSet(), accesorios: newFilterSet(), garantia: newFilterSet(), ejecutivo: newFilterSet(), gerencia: newFilterSet(), conversion: newFilterSet() };
-const cfgValues = { resumen: {}, siniestros: {}, pedidos: {}, trackeo: {}, accesorios: {}, garantia: {}, ejecutivo: {}, gerencia: {}, conversion: {} };
+const filterState = { resumen: newFilterSet(), siniestros: newFilterSet(), pedidos: newFilterSet(), trackeo: newFilterSet(), accesorios: newFilterSet(), garantia: newFilterSet(), ejecutivo: newFilterSet(), gerencia: newFilterSet(), conversion: newFilterSet(), tareas: newFilterSet() };
+const cfgValues = { resumen: {}, siniestros: {}, pedidos: {}, trackeo: {}, accesorios: {}, garantia: {}, ejecutivo: {}, gerencia: {}, conversion: {}, tareas: {} };
 
 let activeStatusCardResumen = null;
 let activeStatusCardSiniestros = null;
@@ -1948,6 +2037,7 @@ let activeStatusCardAccesorios = null;
 let activeStatusCardGarantia = null;
 let activeStatusCardGerencia = null, activeInsightGerencia = null; // Gerencia no usa cards de estado
 let activeStatusCardConversion = null, activeInsightConversion = null; // Conversión tampoco
+let activeStatusCardTareas = null, activeInsightTareas = null; // Tareas tampoco
 let activeStatusCardEjecutivo = null; // sin cards de estado en Ejecutivo, queda siempre null
 let activeInsight = null; // Resumen (INSIGHTS)
 let activeInsightTrackeo = null; // sin indicadores en Trackeo, queda siempre null
@@ -2077,7 +2167,7 @@ function clearFiltersFor(ns){
   else if(ns === 'accesorios'){ activeStatusCardAccesorios = null; activeAccesorioInsight = null; }
   else if(ns === 'garantia'){ activeStatusCardGarantia = null; activeGarantiaInsight = null; valeSelectorGarantia = 'todos'; activeValeNivel = null; syncValeSelectorUI(); }
   else if(ns === 'ejecutivo'){ activeStatusCardEjecutivo = null; activeInsightEjecutivo = null; }
-  else if(ns === 'gerencia' || ns === 'conversion'){ /* sin estado propio */ }
+  else if(ns === 'gerencia' || ns === 'conversion' || ns === 'tareas'){ /* sin estado propio */ }
   else { activeStatusCardTrackeo = null; activeInsightTrackeo = null; }
   applyFilters(ns);
 }
@@ -2101,6 +2191,7 @@ function nsStatusVar(ns){
   if(ns==='ejecutivo') return {get:()=>activeStatusCardEjecutivo, set:v=>activeStatusCardEjecutivo=v};
   if(ns==='gerencia') return {get:()=>activeStatusCardGerencia, set:v=>activeStatusCardGerencia=v};
   if(ns==='conversion') return {get:()=>activeStatusCardConversion, set:v=>activeStatusCardConversion=v};
+  if(ns==='tareas') return {get:()=>activeStatusCardTareas, set:v=>activeStatusCardTareas=v};
   return {get:()=>activeStatusCardPedidos, set:v=>activeStatusCardPedidos=v};
 }
 function nsInsightList(ns){
@@ -2109,7 +2200,7 @@ function nsInsightList(ns){
   if(ns==='trackeo') return [];
   if(ns==='accesorios') return ACCESORIO_INSIGHTS;
   if(ns==='garantia') return GARANTIA_INSIGHTS;
-  if(ns==='ejecutivo' || ns==='gerencia' || ns==='conversion') return [];
+  if(ns==='ejecutivo' || ns==='gerencia' || ns==='conversion' || ns==='tareas') return [];
   return PEDIDO_INSIGHTS;
 }
 function nsInsightVar(ns){
@@ -2121,6 +2212,7 @@ function nsInsightVar(ns){
   if(ns==='ejecutivo') return {get:()=>activeInsightEjecutivo, set:v=>activeInsightEjecutivo=v};
   if(ns==='gerencia') return {get:()=>activeInsightGerencia, set:v=>activeInsightGerencia=v};
   if(ns==='conversion') return {get:()=>activeInsightConversion, set:v=>activeInsightConversion=v};
+  if(ns==='tareas') return {get:()=>activeInsightTareas, set:v=>activeInsightTareas=v};
   return {get:()=>activePedidoInsight, set:v=>activePedidoInsight=v};
 }
 
@@ -2182,9 +2274,10 @@ function renderCurrentView(){
   else if(currentView === 'garantia'){ renderGarantia(); }
   else if(currentView === 'gerencia'){ renderGerencia(); }
   else if(currentView === 'conversion'){ renderConversion(); }
+  else if(currentView === 'tareas'){ renderTareas(); }
   else { renderEjecutivo(); }
 }
-const VIEW_TITLES = { resumen:'Resumen general', siniestros:'Siniestros — Chapa y Pintura', pedidos:'Pedidos a fábrica', trackeo:'Trackeo', accesorios:'Accesorios', garantia:'Garantía', ejecutivo:'Panorama Ejecutivo', gerencia:'Gerencia', conversion:'Conversión y ticket' };
+const VIEW_TITLES = { resumen:'Resumen general', siniestros:'Siniestros — Chapa y Pintura', pedidos:'Pedidos a fábrica', trackeo:'Trackeo', accesorios:'Accesorios', garantia:'Garantía', ejecutivo:'Panorama Ejecutivo', gerencia:'Gerencia', conversion:'Conversión y ticket', tareas:'Tareas por orden' };
 document.getElementById('viewNav').addEventListener('click', e => {
   const btn = e.target.closest('.view-nav-btn');
   if(!btn) return;
@@ -2199,8 +2292,393 @@ document.getElementById('viewNav').addEventListener('click', e => {
   document.getElementById('view-ejecutivo').classList.toggle('hidden', currentView!=='ejecutivo');
   document.getElementById('view-gerencia').classList.toggle('hidden', currentView!=='gerencia');
   document.getElementById('view-conversion').classList.toggle('hidden', currentView!=='conversion');
+  document.getElementById('view-tareas').classList.toggle('hidden', currentView!=='tareas');
   document.querySelector('.brand-text span').textContent = VIEW_TITLES[currentView];
   renderCurrentView();
+});
+
+/* ============ TAREAS POR ORDEN ============
+   Una orden trae hasta 9 tareas (columnas "Tarea 1" a "Tarea 9"), guardadas en r.tareas separadas por " | ".
+   Las horas y los montos son de la orden completa: la base no los trae por tarea. */
+
+// Grupos por palabras clave del nombre de la tarea (sin tildes, en mayúsculas). La primera regla que coincide gana:
+// si una tarea cae en un grupo equivocado, se corrige acá.
+const TAREA_GRUPOS = [
+  [/^(OPERACION STANDARD|SIN SERVICIOS?|PARA PAGO A PROVEEDOR|INTERNA TALLER)$/, 'Administrativa'],
+  [/PRE-?ENTREGA|ALISTAMIENTO|\bPDI\b/, 'Preentrega 0 km'],
+  [/CAMPANA|RECALL|ACCION DE SERVICIO|ACCION CORRECTIVA/, 'Campaña / recall'],
+  [/CHAPA|PINTURA|PARAGOLPE|GUARDABARRO|CAPOT|ABOLLADURA|PULIDO|PARABRISAS|LUNETA|CRISTAL|ESPEJO|CARROCERIA/, 'Chapa y pintura'],
+  [/AIRE ACONDICIONADO|\bA\/?A\b|CLIMATIZ|COMPRESOR|CARGA DE GAS|GAS REFRIGERANTE|FILTRO DE HABITACULO|FILTRO HABITACULO/, 'Aire acondicionado'],
+  [/ALINE|BALANCE|NEUMATIC|CUBIERTA|RUEDA|GOMER|ROTACION/, 'Neumáticos / alineado'],
+  [/FRENO|PASTILLA|DISCO|CAMPANA DE FRENO|ZAPATA|ABS\b/, 'Frenos'],
+  [/SUSPENSION|AMORTIGUA|BUJE|PARRILLA|ROTULA|EXTREMO|DIRECCION|CREMALLERA|TREN DELANTERO|TREN TRASERO|BIELETA|HOMOCINETICA|SEMIEJE/, 'Suspensión / dirección'],
+  [/SERVICE|SERVICIO|MANTENIMIENTO|CAMBIO DE ACEITE|ACEITE Y FILTRO|INSPECCION|\d{1,3}\.?000 ?KM/, 'Service / mantenimiento'],
+  [/MOTOR|DISTRIBUCION|CORREA|EMBRAGUE|CAJA|TRANSMISION|JUNTA|BOMBA|INYEC|TURBO|REFRIGERA|RADIADOR|TERMOSTATO|ESCAPE|BUJIA|ACEITE|FILTRO|COMBUSTIBLE|TAPA DE CILINDRO/, 'Motor / transmisión'],
+  [/ELECTRI|BATERIA|ALTERNADOR|ARRANQUE|LUCES|LAMPARA|FARO|OPTICA|SENSOR|SOFTWARE|PROGRAMA|ACTUALIZ|MODULO|TABLERO|CENTRALITA|CABLEADO|FUSIBLE|LEVANTAVIDRIO|CIERRE CENTRAL|RADIO|MULTIMEDIA/, 'Electricidad / electrónica'],
+  [/ACCESORIO|COLOCACION|INSTALACION|POLARIZ|ALARMA|ENGANCHE|BARRA|CUBRE ?CARTER|LONA/, 'Accesorios'],
+  [/LAVADO|LIMPIEZA|ESTETICA|TRATAMIENTO|DESCONTAMIN|SANITIZ/, 'Lavado / estética'],
+  [/DIAGNOST|REVISION|REVISAR|VERIFIC|CONTROL|PRUEBA|CHEQUEO|ESCANE|SCANNER|PRESUPUEST|RUIDO|PERDIDA/, 'Diagnóstico / revisión'],
+];
+const TAREA_OTRAS = 'Otras';
+
+const _tarCache = new WeakMap();
+function tareasDe(r){
+  let c = _tarCache.get(r);
+  if(c) return c;
+  const src = (r.tareas || r.tarea1 || '').toString();
+  c = src.split('|').map(t => t.trim().replace(/\s+/g,' ').toUpperCase()).filter(Boolean);
+  _tarCache.set(r, c);
+  return c;
+}
+const _tarGrupoCache = new Map();
+function grupoTarea(t){
+  let g = _tarGrupoCache.get(t);
+  if(g) return g;
+  const n = t.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  g = TAREA_OTRAS;
+  for(const [re, nombre] of TAREA_GRUPOS){ if(re.test(n)){ g = nombre; break; } }
+  _tarGrupoCache.set(t, g);
+  return g;
+}
+const tarTitle = s => String(s ?? '').toLowerCase().replace(/(^|[\s(\/+-])(\S)/g, (m, p, c) => p + c.toUpperCase());
+const tarEsc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tarTotal = r => (Number(r.moFacturada)||0) + (Number(r.moExterna)||0) + (Number(r.matFacturado)||0) + (Number(r.matExterno)||0);
+const tarVeh = r => r.chasis || r.patente || ('OT' + r.orden);
+const tarPct = (a, b) => b ? a / b * 100 : 0;
+const tarInc = (m, k, n = 1) => m.set(k, (m.get(k) || 0) + n);
+const tarTop = m => { let best = null, bv = -1; m.forEach((v, k) => { if(v > bv){ bv = v; best = k; } }); return [best, bv]; };
+
+let tarSel = null;        // tarea elegida en el ranking
+let tarGrupoSel = null;   // grupo elegido en el gráfico
+let tarVista = 'orden';   // detalle: una fila por orden | por tarea
+let tarRankSort = { k:'n', dir:-1 };
+let chartTarGrupos = null, chartTarCant = null, chartTarMes = null, chartTarTec = null;
+let _tarSujeto = [];      // órdenes que analiza el bloque de foco y el detalle
+
+/** Filtros propios de esta vista, para la hoja "Filtros" del Excel */
+function tarFiltrosExtra(){
+  const o = [];
+  if(tarGrupoSel) o.push(['Grupo de tarea', tarGrupoSel]);
+  if(tarSel) o.push(['Tarea seleccionada', tarTitle(tarSel)]);
+  return o;
+}
+
+function renderTareas(){
+  const rowsAll = computeFiltered('tareas');
+  const tareasOk = r => { const ts = tareasDe(r); return tarGrupoSel ? ts.filter(t => grupoTarea(t) === tarGrupoSel) : ts; };
+  const rows = tarGrupoSel ? rowsAll.filter(r => tareasOk(r).length) : rowsAll;
+  const conT = rows.filter(r => tareasDe(r).length);
+  if(tarSel && !conT.some(r => tareasOk(r).includes(tarSel))) tarSel = null;   // la tarea quedó afuera de los filtros
+
+  // ---- estadísticas por tarea (una orden cuenta una vez por tarea aunque la repita)
+  const stat = new Map();
+  let lineas = 0;
+  const meses = [...new Set(rowsAll.map(r => r.mesApertura).filter(Boolean))].sort().slice(-12);
+  conT.forEach(r => {
+    const ts = tareasOk(r), all = tareasDe(r);
+    lineas += ts.length;
+    [...new Set(ts)].forEach(t => {
+      let s = stat.get(t);
+      if(!s){ s = { t, g:grupoTarea(t), n:0, t1:0, tec:new Map(), mod:new Map(), hs:0, hsN:0, tot:0, totN:0, dias:0, diasN:0, mes:new Map() }; stat.set(t, s); }
+      s.n++;
+      if(all[0] === t) s.t1++;
+      tarInc(s.tec, r.asesor || '(Sin técnico)');
+      tarInc(s.mod, gerInfo(r).familia);
+      if(r.tiempoTotalHrs > 0){ s.hs += r.tiempoTotalHrs; s.hsN++; }
+      if(r.estado === 'Facturada' && tarTotal(r) > 0){ s.tot += tarTotal(r); s.totN++; }
+      if(r.diasTaller > 0){ s.dias += r.diasTaller; s.diasN++; }
+      if(r.mesApertura) tarInc(s.mes, r.mesApertura);
+    });
+  });
+  const ranking = [...stat.values()];
+
+  // ---- KPIs
+  const unaSola = conT.filter(r => tareasDe(r).length === 1).length;
+  const top1 = ranking.slice().sort((a,b) => b.n - a.n)[0];
+  const kpis = [
+    { lbl:'Órdenes con tareas', val:gNum(conT.length), sub:`de ${gNum(rows.length)} órdenes filtradas · ${gNum(tarPct(rows.length - conT.length, rows.length),1)}% sin tareas cargadas`, c:'--mod-tareas' },
+    { lbl:'Tareas cargadas', val:gNum(lineas), sub:`${gNum(stat.size)} tareas distintas${tarGrupoSel ? ' del grupo ' + tarGrupoSel : ''}`, c:'--accent' },
+    { lbl:'Tareas por orden', val:conT.length ? gNum(conT.reduce((a,r) => a + tareasDe(r).length, 0) / conT.length, 1) : '—', sub:`${gNum(tarPct(unaSola, conT.length),1)}% de las órdenes lleva una sola tarea`, c:'--violet' },
+    { lbl:'Tarea más frecuente', val:top1 ? `<span style="font-size:15px;line-height:1.25;display:block;">${tarEsc(tarTitle(top1.t))}</span>` : '—', sub:top1 ? `en ${gNum(top1.n)} órdenes (${gNum(tarPct(top1.n, conT.length),1)}%)` : '', c:'--accent2' },
+  ];
+  document.getElementById('tarKpis').innerHTML = kpis.map(k => `
+    <div class="status-card" style="--card-c:var(${k.c});cursor:default;">
+      <div class="status-body">
+        <div class="status-label">${k.lbl}</div>
+        <div class="status-value num">${k.val}</div>
+        <div class="status-pct" style="color:var(--text-dim);font-weight:500;">${k.sub}</div>
+      </div>
+    </div>`).join('');
+
+  renderTarGrupos(rowsAll);
+  renderTarCantidad(rows);
+  renderTarRanking(ranking, conT.length, meses);
+
+  // ---- foco: tarea elegida, grupo elegido o todo
+  _tarSujeto = (tarSel ? conT.filter(r => tareasOk(r).includes(tarSel)) : conT)
+    .slice().sort((a,b) => (b.fApertura||'').localeCompare(a.fApertura||'') || String(b.orden).localeCompare(String(a.orden)));
+  renderTarFoco(_tarSujeto, conT, tareasOk, meses);
+  renderTarMatriz(conT, tareasOk);
+  renderTarDetalle(tareasOk);
+}
+
+function renderTarGrupos(rowsAll){
+  const porG = new Map();
+  let conT = 0;
+  rowsAll.forEach(r => {
+    const ts = tareasDe(r);
+    if(!ts.length) return;
+    conT++;
+    new Set(ts.map(grupoTarea)).forEach(g => tarInc(porG, g));
+  });
+  const keys = [...porG.keys()].sort((a,b) => porG.get(b) - porG.get(a));
+  const vals = keys.map(k => porG.get(k));
+  const c = cssVar('--mod-tareas');
+  chartTarGrupos = gerChart(chartTarGrupos, document.getElementById('chartTarGrupos'), {
+    type:'bar',
+    data:{ labels:keys, datasets:[{ data:vals, borderRadius:6, maxBarThickness:22,
+      backgroundColor: keys.map(k => (!tarGrupoSel || tarGrupoSel === k) ? c : withAlpha(c, .28)) }] },
+    plugins:[ChartDataLabels],
+    options:{ indexAxis:'y', maintainAspectRatio:false,
+      onClick:(e, el) => { if(!el.length) return; const k = keys[el[0].index]; tarGrupoSel = tarGrupoSel === k ? null : k; tarSel = null; renderTareas(); },
+      onHover:(e, el) => { e.native.target.style.cursor = el.length ? 'pointer' : 'default'; },
+      plugins:{ legend:{display:false},
+        tooltip:{ callbacks:{ label: x => ` ${gNum(x.raw)} órdenes (${gNum(tarPct(x.raw, conT),1)}% de las órdenes con tareas)` } },
+        datalabels:{ color:cssVar('--text-dim'), font:{size:10.5,weight:'600',family:'Inter'}, anchor:'end', align:'right', offset:4,
+          formatter: v => v ? `${gNum(v)} (${gNum(tarPct(v, conT),0)}%)` : '' } },
+      layout:{ padding:{ right:70 } },
+      scales:{ x:{ grid:{color:cssVar('--border')}, ticks:{color:cssVar('--text-dim'), font:{size:11,family:'Inter'}, precision:0} },
+               y:{ grid:{display:false}, ticks:{color:cssVar('--text-dim'), font:{size:11,family:'Inter'}} } } }
+  });
+  const otras = porG.get(TAREA_OTRAS) || 0;
+  document.getElementById('tarGruposNota').textContent = `Órdenes que llevan al menos una tarea de cada grupo (una orden puede estar en varios). Grupos armados por palabras clave del nombre de la tarea${otras ? `; ${gNum(tarPct(otras, conT),0)}% de las órdenes tiene alguna tarea sin grupo ("Otras")` : ''}.`;
+}
+
+function renderTarCantidad(rows){
+  const dist = Array(10).fill(0);
+  rows.forEach(r => dist[Math.min(9, tareasDe(r).length)]++);
+  const conT = rows.length - dist[0];
+  const multi = dist.slice(2).reduce((a,b) => a+b, 0);
+  document.getElementById('tarCantInsight').innerHTML = conT
+    ? `<b>${gNum(tarPct(multi, conT),0)}%</b> de las órdenes con tareas lleva <b>2 o más</b> trabajos.${dist[0] ? ` <b>${gNum(dist[0])}</b> órdenes no tienen ninguna tarea cargada.` : ''}`
+    : 'No hay órdenes con tareas en el período filtrado.';
+  const labels = dist.map((_, i) => i === 0 ? 'Sin tareas' : (i === 9 ? '9' : String(i)));
+  chartTarCant = gerChart(chartTarCant, document.getElementById('chartTarCant'), {
+    type:'bar',
+    data:{ labels, datasets:[{ data:dist, borderRadius:6, maxBarThickness:38,
+      backgroundColor: dist.map((_, i) => i === 0 ? withAlpha(cssVar('--text-dim'), .35) : cssVar('--mod-tareas')) }] },
+    plugins:[ChartDataLabels],
+    options:{ maintainAspectRatio:false,
+      plugins:{ legend:{display:false},
+        tooltip:{ callbacks:{ title: x => x[0].dataIndex === 0 ? 'Sin tareas' : `${x[0].label} tarea(s)`, label: x => ` ${gNum(x.raw)} órdenes` } },
+        datalabels:{ color:cssVar('--text-dim'), font:{size:10.5,weight:'600',family:'Inter'}, anchor:'end', align:'top', offset:2, formatter: v => v ? gNum(v) : '' } },
+      layout:{ padding:{ top:18 } },
+      scales:gerEjes() }
+  });
+}
+
+function tarMiniBarras(mesMap, meses){
+  if(meses.length < 2) return '';
+  const vals = meses.map(k => mesMap.get(k) || 0), mx = Math.max(...vals) || 1;
+  const w = 6, gap = 2, h = 20;
+  return `<svg width="${meses.length*(w+gap)}" height="${h}" viewBox="0 0 ${meses.length*(w+gap)} ${h}" aria-hidden="true">` +
+    vals.map((v, i) => { const bh = Math.max(v ? 2 : 1, v / mx * h); return `<rect x="${i*(w+gap)}" y="${h-bh}" width="${w}" height="${bh}" rx="1.5" fill="var(--mod-tareas)" opacity="${v ? (i === vals.length-1 ? .5 : 1) : .25}"><title>${gMesCorto(meses[i])}: ${v}</title></rect>`; }).join('') + '</svg>';
+}
+
+function renderTarRanking(ranking, totOrd, meses){
+  const q = document.getElementById('tarRankSearch').value.trim().toUpperCase();
+  let lista = q ? ranking.filter(s => s.t.includes(q) || s.g.toUpperCase().includes(q)) : ranking.slice();
+  const val = {
+    t: s => s.t, g: s => s.g, n: s => s.n, pct: s => s.n, t1: s => s.n ? s.t1 / s.n : 0,
+    hs: s => s.hsN ? s.hs / s.hsN : -1, tot: s => s.totN ? s.tot / s.totN : -1, dias: s => s.diasN ? s.dias / s.diasN : -1,
+  };
+  const f = val[tarRankSort.k] || val.n;
+  lista.sort((a,b) => { const x = f(a), y = f(b); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * tarRankSort.dir || b.n - a.n; });
+  document.getElementById('tarRankCount').textContent = `${gNum(lista.length)} tarea(s)${q ? ' encontradas' : ''} · click en una fila para analizarla`;
+  const th = (k, txt, cls='', tip='') => `<th class="sortable ${cls} ${tarRankSort.k === k ? 'sorted' : ''}" data-k="${k}"${tip ? ` title="${tip}"` : ''}>${txt}${tarRankSort.k === k ? (tarRankSort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
+  const tabla = document.getElementById('tarRankTabla');
+  if(!lista.length){ tabla.innerHTML = '<tbody><tr><td style="padding:18px;color:var(--text-dim);">No hay tareas para los filtros elegidos.</td></tr></tbody>'; return; }
+  tabla.innerHTML = `<thead><tr><th class="num">#</th>${th('t','Tarea','sticky-col')}${th('g','Grupo')}${th('n','Órdenes','num')}${th('pct','% de órdenes','num','Sobre las órdenes con tareas')}${th('t1','Como tarea principal','num','Veces que es la Tarea 1 de la orden')}<th>Técnico que más la hace</th><th>Modelo más frecuente</th>${th('hs','Horas prom. orden','num','Tiempo total promedio de las órdenes que la incluyen')}${th('tot','Ticket prom. orden','num','MO + repuestos de las órdenes facturadas que la incluyen')}${th('dias','Días en taller prom.','num')}<th title="Órdenes por mes de apertura, últimos 12 meses (el último es el mes en curso)">Mes a mes</th></tr></thead><tbody>` +
+    safeRowsHtml(lista, s => {
+      const [tec, tecN] = tarTop(s.tec), [mod] = tarTop(s.mod);
+      return `<tr class="tar-row${tarSel === s.t ? ' tar-sel' : ''}" data-t="${encodeURIComponent(s.t)}">
+        <td class="num" style="color:var(--text-dim);">${lista.indexOf(s) + 1}</td>
+        <td class="sticky-col"><b>${tarEsc(tarTitle(s.t))}</b></td>
+        <td><span class="tar-chip">${s.g}</span></td>
+        <td class="num hcell"><b>${gNum(s.n)}</b></td>
+        <td class="num hcell"><span class="tar-pctbar"><i style="width:${Math.min(100, tarPct(s.n, totOrd)).toFixed(1)}%"></i></span>${gNum(tarPct(s.n, totOrd),1)}%</td>
+        <td class="num hcell">${gNum(tarPct(s.t1, s.n),0)}%</td>
+        <td>${tarEsc(titleCase(tec))} <span style="color:var(--text-dim);">(${gNum(tarPct(tecN, s.n),0)}%)</span></td>
+        <td>${tarEsc(mod)}</td>
+        <td class="num hcell">${s.hsN ? fmtHoras(s.hs / s.hsN) : '—'}</td>
+        <td class="num hcell">${s.totN ? fmtMoney(s.tot / s.totN) : '—'}</td>
+        <td class="num hcell">${s.diasN ? gNum(s.dias / s.diasN, 1) : '—'}</td>
+        <td>${tarMiniBarras(s.mes, meses)}</td>
+      </tr>`;
+    }) + '</tbody>';
+}
+
+function renderTarFoco(sujeto, conT, tareasOk, meses){
+  const titulo = tarSel ? `Análisis de la tarea: ${tarTitle(tarSel)}` : (tarGrupoSel ? `Análisis del grupo: ${tarGrupoSel}` : 'Análisis de todas las tareas');
+  document.getElementById('tarFocoTitulo').textContent = titulo;
+  document.getElementById('tarFocoClear').classList.toggle('hidden', !tarSel && !tarGrupoSel);
+  const n = sujeto.length;
+  const ins = document.getElementById('tarFocoInsight');
+  if(!n){
+    ins.textContent = 'No hay órdenes con tareas para los filtros elegidos.';
+    ['tarJuntoTabla','tarModTabla'].forEach(id => document.getElementById(id).innerHTML = '');
+    chartTarMes = gerChart(chartTarMes, document.getElementById('chartTarMes'), { type:'bar', data:{labels:[], datasets:[]} });
+    chartTarTec = gerChart(chartTarTec, document.getElementById('chartTarTec'), { type:'bar', data:{labels:[], datasets:[]} });
+    return;
+  }
+
+  // ---- indicadores en texto
+  const vehs = new Map();
+  sujeto.forEach(r => { const k = tarVeh(r); if(!vehs.has(k)) vehs.set(k, []); vehs.get(k).push(r.fApertura); });
+  let repite = 0;
+  vehs.forEach(fs => { const d = fs.filter(Boolean).sort(); for(let i = 1; i < d.length; i++){ if(gDiasEntre(d[i-1], d[i]) <= 90){ repite++; break; } } });
+  const hsR = sujeto.filter(r => r.tiempoTotalHrs > 0), factR = sujeto.filter(r => r.estado === 'Facturada' && tarTotal(r) > 0);
+  const gar = sujeto.filter(r => /GARANT/i.test(r.tipologia || '')).length;
+  const abiertas = sujeto.filter(r => r.estado === 'Abierta').length;
+  const tecM = new Map(); sujeto.forEach(r => tarInc(tecM, r.asesor || '(Sin técnico)'));
+  const [tec, tecN] = tarTop(tecM);
+  ins.innerHTML = [
+    `<b>${gNum(n)}</b> órdenes${tarSel || tarGrupoSel ? ` (${gNum(tarPct(n, conT.length),1)}% de las órdenes con tareas)` : ''} en <b>${gNum(vehs.size)}</b> vehículos`,
+    hsR.length ? `<b>${fmtHoras(hsR.reduce((a,r) => a + r.tiempoTotalHrs, 0) / hsR.length)}</b> promedio por orden` : '',
+    factR.length ? `ticket promedio <b>${fmtMoney(factR.reduce((a,r) => a + tarTotal(r), 0) / factR.length)}</b> (${gNum(factR.length)} facturadas)` : '',
+    `<b>${gNum(tarPct(gar, n),0)}%</b> en garantía`,
+    abiertas ? `<b>${gNum(abiertas)}</b> todavía abiertas` : '',
+    `técnico principal: <b>${tarEsc(titleCase(tec))}</b> (${gNum(tarPct(tecN, n),0)}%)`,
+    tarSel ? (repite ? `<span style="color:var(--danger);"><b>${gNum(repite)}</b> vehículo(s) volvieron por la misma tarea dentro de los 90 días</span> (posible retrabajo)` : 'ningún vehículo volvió por la misma tarea dentro de los 90 días') : '',
+  ].filter(Boolean).join(' · ') + '.';
+
+  // ---- mes a mes
+  const porMes = new Map(); sujeto.forEach(r => r.mesApertura && tarInc(porMes, r.mesApertura));
+  const c = cssVar('--mod-tareas');
+  chartTarMes = gerChart(chartTarMes, document.getElementById('chartTarMes'), {
+    type:'bar',
+    data:{ labels:meses.map(gMesCorto), datasets:[{ data:meses.map(k => porMes.get(k) || 0), borderRadius:5, maxBarThickness:30,
+      backgroundColor: meses.map((_, i) => i === meses.length - 1 ? withAlpha(c, .45) : c) }] },
+    plugins:[ChartDataLabels],
+    options:{ maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: x => ` ${gNum(x.raw)} órdenes${x.dataIndex === meses.length - 1 ? ' (mes en curso o último cargado)' : ''}` } },
+        datalabels:{ color:cssVar('--text-dim'), font:{size:10,weight:'600',family:'Inter'}, anchor:'end', align:'top', offset:1, formatter: v => v ? gNum(v) : '' } },
+      layout:{ padding:{ top:16 } }, scales:gerEjes() }
+  });
+
+  // ---- por técnico (top 12)
+  const tecK = [...tecM.keys()].sort((a,b) => tecM.get(b) - tecM.get(a)).slice(0, 12);
+  const selTec = filterState.tareas.asesor;
+  chartTarTec = gerChart(chartTarTec, document.getElementById('chartTarTec'), {
+    type:'bar',
+    data:{ labels:tecK.map(titleCase), datasets:[{ data:tecK.map(k => tecM.get(k)), borderRadius:5, maxBarThickness:18,
+      backgroundColor: tecK.map(k => (!selTec.size || selTec.has(k)) ? cssVar('--accent') : withAlpha(cssVar('--accent'), .28)) }] },
+    plugins:[ChartDataLabels],
+    options:{ indexAxis:'y', maintainAspectRatio:false,
+      onClick:(e, el) => { if(el.length && tecK[el[0].index] !== '(Sin técnico)') toggleQuickFilter('tareas', 'asesor', tecK[el[0].index]); },
+      onHover:(e, el) => { e.native.target.style.cursor = el.length ? 'pointer' : 'default'; },
+      plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: x => ` ${gNum(x.raw)} órdenes (${gNum(tarPct(x.raw, n),1)}%)` } },
+        datalabels:{ color:cssVar('--text-dim'), font:{size:10,weight:'600',family:'Inter'}, anchor:'end', align:'right', offset:3, formatter: v => v ? gNum(v) : '' } },
+      layout:{ padding:{ right:34 } },
+      scales:{ x:{ grid:{color:cssVar('--border')}, ticks:{color:cssVar('--text-dim'), font:{size:10.5,family:'Inter'}, precision:0} },
+               y:{ grid:{display:false}, ticks:{color:cssVar('--text-dim'), font:{size:10.5,family:'Inter'}} } } }
+  });
+
+  // ---- se hacen juntas: con la tarea elegida, o los pares más frecuentes
+  const junto = new Map();
+  if(tarSel){
+    sujeto.forEach(r => new Set(tareasDe(r)).forEach(t => { if(t !== tarSel) tarInc(junto, t); }));
+    document.getElementById('tarJuntoTitulo').textContent = 'Qué otras tareas lleva la misma orden';
+  } else {
+    sujeto.forEach(r => { const ts = [...new Set(tareasOk(r))].sort(); for(let i = 0; i < ts.length; i++) for(let j = i + 1; j < ts.length; j++) tarInc(junto, ts[i] + '  +  ' + ts[j]); });
+    document.getElementById('tarJuntoTitulo').textContent = 'Combinaciones de tareas más frecuentes';
+  }
+  const jK = [...junto.keys()].sort((a,b) => junto.get(b) - junto.get(a)).slice(0, 25);
+  document.getElementById('tarJuntoTabla').innerHTML = jK.length
+    ? `<thead><tr><th>${tarSel ? 'Tarea' : 'Tareas en la misma orden'}</th><th class="num">Órdenes</th><th class="num">${tarSel ? '% de estas órdenes' : '% de las órdenes'}</th></tr></thead><tbody>` +
+      safeRowsHtml(jK, k => `<tr${tarSel ? ` class="tar-row" data-t="${encodeURIComponent(k)}"` : ''}><td>${tarEsc(tarTitle(k))}${tarSel ? `<span class="sub2">${grupoTarea(k)}</span>` : ''}</td><td class="num hcell"><b>${gNum(junto.get(k))}</b></td><td class="num hcell">${gNum(tarPct(junto.get(k), n),1)}%</td></tr>`) + '</tbody>'
+    : `<tbody><tr><td style="padding:14px;color:var(--text-dim);">${tarSel ? 'Esta tarea siempre va sola en la orden.' : 'No hay órdenes con más de una tarea.'}</td></tr></tbody>`;
+
+  // ---- por modelo
+  const mod = new Map();
+  sujeto.forEach(r => { const f = gerInfo(r).familia; const o = mod.get(f) || { n:0, hs:0, hsN:0 }; o.n++; if(r.tiempoTotalHrs > 0){ o.hs += r.tiempoTotalHrs; o.hsN++; } mod.set(f, o); });
+  const mK = [...mod.keys()].sort((a,b) => mod.get(b).n - mod.get(a).n);
+  document.getElementById('tarModTabla').innerHTML = `<thead><tr><th>Modelo</th><th class="num">Órdenes</th><th class="num">%</th><th class="num">Horas prom. orden</th></tr></thead><tbody>` +
+    safeRowsHtml(mK, k => { const o = mod.get(k); return `<tr><td>${tarEsc(k)}</td><td class="num hcell"><b>${gNum(o.n)}</b></td><td class="num hcell">${gNum(tarPct(o.n, n),1)}%</td><td class="num hcell">${o.hsN ? fmtHoras(o.hs / o.hsN) : '—'}</td></tr>`; }) + '</tbody>';
+}
+
+function renderTarMatriz(conT, tareasOk){
+  const tec = new Map(), totG = new Map();
+  conT.forEach(r => {
+    const k = r.asesor || '(Sin técnico)';
+    if(!tec.has(k)) tec.set(k, { tot:0, g:new Map(), ord:0 });
+    const o = tec.get(k); o.ord++;
+    tareasOk(r).forEach(t => { const g = grupoTarea(t); tarInc(o.g, g); o.tot++; tarInc(totG, g); });
+  });
+  const grupos = [...totG.keys()].sort((a,b) => totG.get(b) - totG.get(a));
+  const tecK = [...tec.keys()].sort((a,b) => tec.get(b).tot - tec.get(a).tot);
+  document.getElementById('tarMatrizCount').textContent = `${gNum(tecK.length)} técnico(s)`;
+  const tabla = document.getElementById('tarMatrizTabla');
+  if(!tecK.length){ tabla.innerHTML = ''; return; }
+  const totAll = [...totG.values()].reduce((a,b) => a+b, 0);
+  tabla.innerHTML = `<thead><tr><th class="sticky-col">Técnico</th><th class="num">Órdenes</th><th class="num">Tareas</th>${grupos.map(g => `<th class="num">${g}</th>`).join('')}</tr></thead><tbody>` +
+    safeRowsHtml(tecK, k => { const o = tec.get(k); return `<tr><td class="sticky-col">${tarEsc(titleCase(k))}</td><td class="num hcell">${gNum(o.ord)}</td><td class="num hcell"><b>${gNum(o.tot)}</b></td>` +
+      grupos.map(g => { const v = o.g.get(g) || 0, p = tarPct(v, o.tot); return `<td class="num hcell" title="${gNum(p,1)}% de sus tareas" style="${v ? `background:color-mix(in srgb, var(--mod-tareas) ${Math.round(6 + p * .6)}%, transparent);` : 'color:var(--text-dim);'}">${v ? gNum(v) : '·'}</td>`; }).join('') + '</tr>'; }) +
+    `<tr class="tar-total"><td class="sticky-col"><b>Total</b></td><td class="num hcell"><b>${gNum(conT.length)}</b></td><td class="num hcell"><b>${gNum(totAll)}</b></td>${grupos.map(g => `<td class="num hcell"><b>${gNum(totG.get(g))}</b><span class="sub2">${gNum(tarPct(totG.get(g), totAll),0)}%</span></td>`).join('')}</tr></tbody>`;
+}
+
+function renderTarDetalle(tareasOk){
+  tareasOk = tareasOk || (r => { const ts = tareasDe(r); return tarGrupoSel ? ts.filter(t => grupoTarea(t) === tarGrupoSel) : ts; });
+  const q = document.getElementById('tarDetSearch').value.trim().toUpperCase();
+  const rows = q ? _tarSujeto.filter(r => String(r.orden).toUpperCase().includes(q) || (r.patente||'').toUpperCase().includes(q) || tareasDe(r).some(t => t.includes(q))) : _tarSujeto;
+  const head = document.getElementById('tarDetHead');
+  const base = r => `<td>${tarEsc(r.orden)}</td><td>${fmtDate(r.fApertura)}</td><td>${tarEsc(titleCase(r.asesor))}</td><td>${tarEsc(r.estado)}</td><td>${tarEsc(r.subtipologia)}</td><td>${tarEsc(r.modelo ? titleCase(r.modelo) : '—')}</td><td>${tarEsc(r.patente || '—')}</td>`;
+  const baseTh = '<th>Orden</th><th>F. apertura</th><th>Técnico</th><th>Estado</th><th>Subtipología</th><th>Modelo</th><th>Patente</th>';
+  if(tarVista === 'orden'){
+    const maxT = Math.max(1, ...rows.slice(0, 5000).map(r => tareasDe(r).length));
+    head.innerHTML = `<tr>${baseTh}<th class="num">Cant. tareas</th>${Array.from({length:maxT}, (_, i) => `<th>Tarea ${i+1}</th>`).join('')}<th class="num">Horas</th><th class="num">Total facturado</th></tr>`;
+    document.getElementById('tarDetCount').textContent = `${gNum(rows.length)} orden(es)${rows.length > 400 ? ' · se ven las primeras 400, el Excel trae todas' : ''}`;
+    document.getElementById('tarDetBody').innerHTML = safeRowsHtmlExp('tarDetBody', rows, 400, r => {
+      const ts = tareasDe(r);
+      return `<tr>${base(r)}<td class="num hcell">${ts.length}</td>${Array.from({length:maxT}, (_, i) => `<td${ts[i] && ts[i] === tarSel ? ' class="tar-hit"' : ''}>${ts[i] ? tarEsc(tarTitle(ts[i])) : ''}</td>`).join('')}<td class="num hcell">${fmtHoras(r.tiempoTotalHrs)}</td><td class="money">${tarTotal(r) ? fmtMoney(tarTotal(r)) : '—'}</td></tr>`;
+    });
+  } else {
+    const items = [];
+    rows.forEach(r => { const all = tareasDe(r), ok = new Set(tarSel ? [tarSel] : tareasOk(r)); all.forEach((t, i) => { if(ok.has(t)) items.push({ r, t, i }); }); });
+    head.innerHTML = `<tr>${baseTh}<th class="num">Nº tarea</th><th>Tarea</th><th>Grupo</th><th class="num">Tareas en la orden</th></tr>`;
+    document.getElementById('tarDetCount').textContent = `${gNum(items.length)} tarea(s) en ${gNum(rows.length)} orden(es)${items.length > 400 ? ' · se ven las primeras 400, el Excel trae todas' : ''}`;
+    document.getElementById('tarDetBody').innerHTML = safeRowsHtmlExp('tarDetBody', items, 400, ({r, t, i}) =>
+      `<tr>${base(r)}<td class="num hcell">${i + 1}</td><td>${tarEsc(tarTitle(t))}</td><td>${grupoTarea(t)}</td><td class="num hcell">${tareasDe(r).length}</td></tr>`);
+  }
+}
+
+// ---- eventos
+document.getElementById('clearFilters-tareas').addEventListener('click', () => { tarSel = null; tarGrupoSel = null; document.getElementById('tarRankSearch').value = ''; document.getElementById('tarDetSearch').value = ''; clearFiltersFor('tareas'); });
+document.getElementById('tarFocoClear').addEventListener('click', () => { tarSel = null; tarGrupoSel = null; renderTareas(); });
+document.getElementById('tarRankSearch').addEventListener('input', () => renderTareas());
+document.getElementById('tarDetSearch').addEventListener('input', () => renderTarDetalle());
+document.getElementById('tarRankTabla').addEventListener('click', e => {
+  const th = e.target.closest('th.sortable');
+  if(th){ const k = th.dataset.k; tarRankSort = tarRankSort.k === k ? { k, dir:-tarRankSort.dir } : { k, dir:(k === 't' || k === 'g') ? 1 : -1 }; renderTareas(); return; }
+  const tr = e.target.closest('tr.tar-row');
+  if(!tr) return;
+  const t = decodeURIComponent(tr.dataset.t);
+  tarSel = tarSel === t ? null : t;
+  renderTareas();
+  if(tarSel) document.getElementById('tarFoco').scrollIntoView({ behavior:'smooth', block:'start' });
+});
+document.getElementById('tarJuntoTabla').addEventListener('click', e => {
+  const tr = e.target.closest('tr.tar-row');
+  if(!tr) return;
+  tarSel = decodeURIComponent(tr.dataset.t); tarGrupoSel = null;
+  renderTareas();
+});
+document.getElementById('tarVistaSel').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]');
+  if(!b) return;
+  tarVista = b.dataset.v;
+  document.querySelectorAll('#tarVistaSel button').forEach(x => x.classList.toggle('active', x === b));
+  renderTarDetalle();
 });
 
 /* ============ SINIESTROS (Chapa y Pintura) ============ */
@@ -5074,6 +5552,7 @@ setTheme(localStorage.getItem('tablero_chevrolet_theme') || 'dark');
           out.push([cfg.label, [...sel].map(v => cfg.fmt ? cfg.fmt(v) : v).join(', ')]);
       });
     }
+    if(ns === 'tareas' && typeof tarFiltrosExtra === 'function') out.push(...tarFiltrosExtra());
     view?.querySelectorAll('.search-box input').forEach(inp => { if(inp.value.trim()) out.push(['Búsqueda', inp.value.trim()]); });
     return out;
   }

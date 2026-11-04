@@ -94,3 +94,12 @@ los últimos 12 meses calendario. Los meses que vienen incompletos se detectan, 
 - Familias de modelos Chevrolet (Onix, Onix Plus, Prisma, Cruze, Tracker, Equinox, Trailblazer, Spin, S10, Montana,
   Silverado, Camaro, Bolt/Blazer EV y discontinuados) para la sección Gerencia.
 - General Motors excluido de clientes en fidelización.
+
+## Sección Tareas
+
+Análisis de las columnas Tarea 1 a 9 de cada orden: grupos de tareas (por palabras clave, editables en
+`TAREA_GRUPOS` dentro de `index.html`), cantidad de tareas por orden, ranking de tareas con horas y ticket
+promedio de las órdenes que las incluyen, análisis de una tarea puntual (mes a mes, técnicos, modelos, tareas
+que se hacen juntas y vehículos que vuelven por la misma tarea dentro de los 90 días), matriz técnico × grupo
+y detalle descargable en Excel (una fila por orden o una fila por tarea). Horas y montos son de la orden
+completa: la base no los trae por tarea.
