@@ -1318,7 +1318,7 @@ details.det-panel > summary span.dim{font-weight:500;font-size:12px;color:var(--
   <div id="view-garantia" class="view hidden">
     <div class="section-intro">
       <h2><span class="section-icon" style="--sic:var(--mod-garantia);--sic-soft:color-mix(in srgb, var(--mod-garantia) 16%, transparent)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>Garantía</h2>
-      <p>Solo órdenes de tipología Garantía en estado <strong>Abierta</strong>. Seguimiento de abiertas y vales emitidos — la marca da <strong>15 días</strong> para reclamar desde la fecha del vale.</p>
+      <p>Solo órdenes de tipología Garantía en estado <strong>Abierta</strong>. Seguimiento de abiertas y vales emitidos — Chevrolet da <strong>30 días</strong> para reclamar desde la fecha del vale.</p>
     </div>
 
     <div class="filters" id="filtersBar-garantia">
@@ -1349,7 +1349,7 @@ details.det-panel > summary span.dim{font-weight:500;font-size:12px;color:var(--
           <button type="button" data-vale="sin">Sin vale</button>
         </div>
       </div>
-      <p style="font-size:12px;color:var(--text-dim);margin:-8px 0 16px;">Colores según días desde la fecha de vale (límite de reclamo: 15 días): <span class="dm-pill dm-ok">0-5 d</span> · <span class="dm-pill dm-warn">6-10 d</span> · <span class="dm-pill dm-bad">11-14 d</span> · <span class="dm-pill dm-venc">15+ d (vencido)</span></p>
+      <p style="font-size:12px;color:var(--text-dim);margin:-8px 0 16px;">Colores según días desde la fecha de vale (límite de reclamo: 30 días): <span class="dm-pill dm-ok">0-10 d</span> · <span class="dm-pill dm-warn">11-20 d</span> · <span class="dm-pill dm-bad">21-29 d</span> · <span class="dm-pill dm-venc">30+ d (vencido)</span></p>
       <div class="status-row" id="valeCards" style="grid-template-columns:repeat(4,1fr);"></div>
     </div>
 
@@ -3353,12 +3353,13 @@ function diasVale(r){
   if(!r.fVale) return null;
   return Math.floor((new Date() - new Date(r.fVale)) / 86400000);
 }
-/* Niveles de urgencia por vencimiento del reclamo (15 días desde el vale) */
+/* Niveles de urgencia por vencimiento del reclamo (Chevrolet: 30 días desde el vale) */
+const PLAZO_VALE_DIAS = 30;
 function valeNivel(dias){
   if(dias === null || dias === undefined) return null;
-  if(dias <= 5) return 'ok';
-  if(dias <= 10) return 'warn';
-  if(dias <= 14) return 'bad';
+  if(dias <= 10) return 'ok';
+  if(dias <= 20) return 'warn';
+  if(dias < PLAZO_VALE_DIAS) return 'bad';
   return 'venc';
 }
 function valeCell(r){
@@ -3433,7 +3434,7 @@ function renderGarantia(){
     {label:'Total garantías abiertas', value:total, color:'--mod-garantia'},
     {label:'Con vale emitido', value:conVale, color:'--accent2'},
     {label:'Sin vale emitido', value:sinVale, color:'--muted'},
-    {label:'Vencidas (+15 días)', value:vencidas, color:'--danger'},
+    {label:'Vencidas (30+ días)', value:vencidas, color:'--danger'},
   ];
   document.getElementById('garantiaCards').innerHTML = cardDefs.map((c,i) => i===0 ? `
     <div class="status-card hero" style="--card-c:var(${c.color});--card-c-soft:color-mix(in srgb, var(${c.color}) 18%, transparent);cursor:default;">
@@ -3513,10 +3514,10 @@ function renderGarantia(){
   valeRows.forEach(r => { const n = valeNivel(diasVale(r)); if(n) nivelCount[n]++; });
   const valeTotal = valeRows.length;
   const valeDefs = [
-    {nivel:'ok', label:'0–5 días', color:'--ok'},
-    {nivel:'warn', label:'6–10 días', color:'--warn'},
-    {nivel:'bad', label:'11–14 días', color:'--danger'},
-    {nivel:'venc', label:'15+ días (vencido)', color:'--danger'},
+    {nivel:'ok', label:'0–10 días', color:'--ok'},
+    {nivel:'warn', label:'11–20 días', color:'--warn'},
+    {nivel:'bad', label:'21–29 días', color:'--danger'},
+    {nivel:'venc', label:'30+ días (vencido)', color:'--danger'},
   ];
   document.getElementById('valeCards').innerHTML = valeDefs.map(v => `
     <div class="status-card ${activeValeNivel===v.nivel?'active':''}" data-nivel="${v.nivel}" style="--card-c:var(${v.color})">
