@@ -1243,7 +1243,7 @@ details.det-panel > summary span.dim{font-weight:500;font-size:12px;color:var(--
               <th>Cierre JT</th><th>Demora</th>
               <th>Cierre Taller</th><th>Demora</th>
               <th>Facturación</th><th>Demora</th>
-              <th>Pedido fábrica</th><th>Estado pedido</th><th>Pre-carga logística</th>
+              <th>Nº pedido fábrica</th><th>Fecha pedido fábrica</th><th>Estado pedido</th><th>Pre-carga logística</th><th>Emisión vale</th>
             </tr>
           </thead>
           <tbody id="trackeoTableBody"></tbody>
@@ -1381,6 +1381,7 @@ details.det-panel > summary span.dim{font-weight:500;font-size:12px;color:var(--
           <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v12m0-12l-4 4m4-4l4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
           <h3>Sin garantías para mostrar</h3>
           <p>Subí la base o ajustá los filtros de arriba.</p>
+          <p id="garantiaDiag" style="max-width:640px;margin:12px auto 0;font-size:12.5px;line-height:1.55;"></p>
         </div>
       </div>
     </div>
@@ -1740,7 +1741,7 @@ function handleFile(file){
       if(!esArchivoExcel(data)){ fileInput.value = ''; uploadLabel.textContent = 'Cargar base (Excel)'; alert(MSG_SOLO_EXCEL); return; }
       const wb = XLSX.read(data, {type:'array', cellDates:true});
       const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(ws, {defval:'', raw:true});
+      const rows = normalizarEncabezados(XLSX.utils.sheet_to_json(ws, {defval:'', raw:true}));
       ingestRows(rows);
       uploadLabel.textContent = 'Cargar base (Excel)';
       const now = new Date();
@@ -1942,6 +1943,18 @@ async function loadFromGAS(){
   }
 }
 
+/* Encabezados tolerantes: "Tipología Orden", "FECHA DE VALE " → nombre que espera el tablero */
+const COLUMNAS_BASE = ["$ MO Facturada", "$ MO externa facturada", "$ Material costo facturado", "$ Material externo facturado", "$ Material facturado", "Asesor", "Chasis", "Cliente", "DNI", "Dias en taller", "Estado orden", "Estado pedido", "Fecha 1° marcacion digital", "Fecha apertura orden", "Fecha cierre 1° marcacion digital", "Fecha cierre facturacion", "Fecha cierre final JT", "Fecha cierre taller", "Fecha confirmacion de entrega", "Fecha confirmación (repuestos)", "Fecha de vale", "Fecha facturacion", "Fecha pedido fabrica", "Fecha pre carga (logistica)", "Fecha turno", "Hora 1° marcacion digital", "Hora Facturadas", "Hora apertura orden", "Hora cierre 1° marcacion digital", "Hora cierre final JT", "Hora pre recepción", "Hora recepción", "Hora turno", "Modelo", "N° Pedido fabrica", "Orden", "Patente", "Pre-entrega", "Tarea 1", "Tiempo total de la orden", "Tipologia orden", "kilometraje"];
+function normalizarEncabezados(rows){
+  if(!rows.length) return rows;
+  const nk = k => (k||'').toString().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[°º]/g,'').replace(/\s+/g,' ').trim();
+  const canon = {}; COLUMNAS_BASE.forEach(c => canon[nk(c)] = c);
+  const mapa = {};
+  Object.keys(rows[0]).forEach(k => { const c = canon[nk(k)]; if(c && c !== k) mapa[k] = c; });
+  if(!Object.keys(mapa).length) return rows;
+  return rows.map(r => { const o = {}; Object.keys(r).forEach(k => { const d = mapa[k] || k; if(!(d in o) || o[d] === '') o[d] = r[k]; }); return o; });
+}
+
 function ingestRows(rows){
   RAW = rows.map(r => {
     const asesor = normName(r['Asesor']);
@@ -2049,7 +2062,7 @@ function baseRowsFor(ns){
   if(ns === 'siniestros') return RAW.filter(isSiniestro);
   if(ns === 'pedidos') return RAW.filter(r => r.pedido === 'si' && r.estado === 'Abierta');
   if(ns === 'accesorios') return RAW.filter(isAccesorio);
-  if(ns === 'garantia') return RAW.filter(r => isGarantia(r) && r.estado === 'Abierta');
+  if(ns === 'garantia') return RAW.filter(r => isGarantia(r) && esAbierta(r));
   if(ns === 'gerencia') return gerBaseRows();
   if(ns === 'conversion') return RAW.filter(esConvBase);
   return RAW; // resumen, trackeo y ejecutivo trabajan sobre toda la base
@@ -3150,8 +3163,10 @@ function renderTrackeo(){
       <td>${fmtDate(r.fFacturacion)}</td>
       ${demoraCell(minutosEntre(tCierreTaller, tFacturacion))}
       <td>${r.numeroPedido || '—'}</td>
+      <td>${fmtDate(r.fPedidoFabrica)}</td>
       <td>${r.estadoPedido || '—'}</td>
       <td>${fmtDate(r.fPreCarga)}</td>
+      <td>${fmtDate(r.fVale)}</td>
     </tr>`;
   });
 }
@@ -3325,7 +3340,13 @@ document.getElementById('accesorioCards').addEventListener('click', e => {
 });
 
 /* ============ GARANTÍA ============ */
-function isGarantia(r){ return r.tipologia === 'GARANTÍA'; }
+const _sinTildes = s => (s||'').toString().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+function isGarantia(r){
+  if(r.tipologia === 'GARANTÍA') return true;
+  // Chevrolet: la tipología puede venir con prefijo o abreviada ("G - GARANTIA GM", "GTIA ...")
+  return /^(?:[A-Z0-9]{1,5}\s*[-.:]\s*)?(GARANT|GTIA\b|GTA\b)/.test(_sinTildes(r.subtipologia).trim());
+}
+const esAbierta = r => /^ABIERT/.test(_sinTildes(r.estado).trim());
 
 /* Días transcurridos desde la fecha de vale hasta hoy */
 function diasVale(r){
@@ -3524,6 +3545,17 @@ function renderGarantia(){
   if(q) shownRows = shownRows.filter(r => (r.orden||'').toString().toUpperCase().includes(q) || (r.patente||'').toString().toUpperCase().includes(q) || (r.cliente||'').toString().toUpperCase().includes(q));
   document.getElementById('garantiaTableCount').textContent = `${shownRows.length.toLocaleString('es-AR')} orden(es)`;
   document.getElementById('garantiaEmptyState').classList.toggle('hidden', total > 0);
+  const diag = document.getElementById('garantiaDiag');
+  if(diag){
+    if(total > 0 || !RAW.length){ diag.innerHTML = ''; }
+    else {
+      const gar = RAW.filter(isGarantia);
+      const cuenta = (arr, f) => { const m = {}; arr.forEach(r => { const k = f(r) || '(vacío)'; m[k] = (m[k]||0) + 1; }); return Object.entries(m).sort((a,b) => b[1]-a[1]).slice(0, 8).map(([k,v]) => `${k} (${v})`).join(' · '); };
+      diag.innerHTML = gar.length
+        ? `Hay <b>${gar.length}</b> órdenes de garantía en la base, pero ninguna en estado <b>Abierta</b>${FILTER_CONFIGS.some(c => filterState.garantia[c.key] && filterState.garantia[c.key].size) ? ' con los filtros elegidos' : ''}. Estados que tienen: ${cuenta(gar, r => r.estado)}.`
+        : `No se encontró ninguna orden de garantía en la columna <b>Tipologia orden</b>. Tipologías que trae la base: ${cuenta(RAW, r => r.subtipologia)}.`;
+    }
+  }
   document.getElementById('garantiaTable').classList.toggle('hidden', total === 0);
   document.getElementById('garantiaTableBody').innerHTML = safeRowsHtmlExp('garantiaTableBody', shownRows, 400, r => `
     <tr>
